@@ -1,7 +1,7 @@
 ##============================================================================##
 # Olinking_FINAL.R
 # Comparative plasma and serum proteomics in pediatric sepsis, MIS-C, and CRS
-# Critical Care Explorations
+# BIOM/MTR 5350 Final (abridged version of CCE manuscript)
 ##============================================================================##
 
 
@@ -12,7 +12,7 @@ library(here)
 
 ## Load and process data
 set.seed(3158)
-olinking_df <- read_csv(here::here("data", "final_df_meta_FINAL.csv"))
+olinking_df <- read_csv("../P00_Final_Project_Data/final_df_meta_FINAL.csv")
 olinking_df <- olinking_df %>% mutate(case_control = case_when(
   Condition=="COVID_healthy" ~ "Control",
   Condition=="COVID_minimal" ~ "Case",
@@ -45,7 +45,7 @@ olinking_df %>% group_by(peak_timepoint) %>% count()
 olinking_df %>% group_by(peak_timepoint, Condition) %>% count()
 olinking_df_peak <- filter(olinking_df, peak_timepoint=="Peak")
 
-olinking_data_labels <- read_csv(here::here("data", "olink_data_labels.csv"))
+olinking_data_labels <- read_csv("../P00_Final_Project_Data/olink_data_labels.csv")
 olinking_data_labels <- olinking_data_labels %>% filter(Assay != "IL6")
 olinking_df_peak_long <- olinking_df_peak %>%
   pivot_longer(cols = where(is.numeric), names_to = "Assay", values_to = "NPX")
@@ -58,156 +58,6 @@ olinking_df_peak_wide <- olinking_df_peak_long %>%
   pivot_wider(names_from = Assay, values_from = NPX)
 
 table(olinking_df_peak_wide$Condition)
-
-##----------------------------------------------------------------------------##
-
-## PCA and UMAP for dimensionality reduction and visualization
-library("umap")
-library("FactoMineR")
-library("factoextra")
-
-# Define custom colors
-custom_colors <- c(
-  "CRS_severe" = "#CC33FF",
-  "Sepsis_MODS" = "#E6004C",
-  "COVID_MISC" = "#FF9900",
-  "COVID_severe" = "#FFCC00",
-  "COVID_minimal" = "#33CC33",
-  "CRS_minimal" = "#33CCCC",
-  "Sepsis_Healthy Control" = "#3399FF")
-
-olinking_df_peak$Condition <- factor(olinking_df_peak$Condition,
-                                     levels = names(custom_colors))
-
-# PCA for overall data architecture
-protein_matrix <- olinking_df_peak %>%
-  select(-SubjectID, -Condition, -case_control, -Timepoint, -peak_timepoint) %>%
-  select(where(is.numeric))
-
-olinking_pca <- PCA(protein_matrix, ncp = 20, scale.unit = TRUE, graph = FALSE)
-
-# Extract PC scores for first two components
-pca_scores <- as.data.frame(olinking_pca$ind$coord[, 1:2])
-pca_scores$Condition <- olinking_df_peak$Condition
-
-colnames(pca_scores)[1:2] <- c("PC1", "PC2")
-
-# Extract PC % variance
-pc1_var <- round(olinking_pca$eig[1, 2], 1)
-pc2_var <- round(olinking_pca$eig[2, 2], 1)
-
-# Plot with ggplot
-ggplot(pca_scores, aes(x = PC1, y = PC2, color = Condition)) +
-  geom_point(
-    shape = 21, 
-    size = 3,
-    stroke = 0.7,
-    fill = custom_colors[pca_scores$Condition]
-  ) +
-  scale_color_manual(values = custom_colors) +
-  labs(
-    x = paste0("PC1 (", pc1_var, "%)"),
-    y = paste0("PC2 (", pc2_var, "%)"),
-    color = "Condition"
-  ) +
-  theme_minimal(base_size = 16) +
-  theme(
-    axis.title = element_text(size = 16),
-    axis.text = element_text(size = 14),
-    legend.title = element_text(size = 16),
-    legend.text = element_text(size = 14),
-    plot.title = element_text(size = 16, face = "bold")
-  )
-
-# Extract PCA loadings
-loadings <- as.data.frame(olinking_pca$var$coord)
-
-# Add protein names
-loadings$Protein <- rownames(loadings)
-
-# Top 10 for PC1
-top10_PC1 <- loadings %>%
-  dplyr::select(Protein, Dim.1) %>%
-  dplyr::arrange(desc(abs(Dim.1))) %>%
-  dplyr::slice(1:10)
-
-# Top 10 for PC2
-top10_PC2 <- loadings %>%
-  dplyr::select(Protein, Dim.2) %>%
-  dplyr::arrange(desc(abs(Dim.2))) %>%
-  dplyr::slice(1:10)
-
-top10_PC1
-top10_PC2
-
-# Eigenvalues
-fviz_eig(olinking_pca, addlabels = TRUE, ylim = c(0, 50), ncp=15) #at PC15 Eigenvalue is <1%
-summary(olinking_pca) #cum var >70% at Dim17, cum var >80% at Dim23
-
-# Set up PCA data as matrix
-pca_data <- as.matrix(olinking_pca$ind$coord)
-
-# Run UMAP
-olinking_UMAP <- umap::umap(pca_data, n_neighbors = 15, min_dist = 0.1, spread = 1.0)
-
-# Create a data frame for UMAP results
-umap_df <- as.data.frame(olinking_UMAP$layout)
-colnames(umap_df) <- c("UMAP1", "UMAP2")
-
-# Add condition labels
-umap_df$Condition <- olinking_df_peak$Condition
-
-# Ensure the levels of the Condition factor are ordered and renamed
-umap_df$Condition <- factor(umap_df$Condition, levels = c("Sepsis_Healthy Control", "COVID_minimal", "COVID_severe", "COVID_MISC","CRS_minimal", "CRS_severe", "Sepsis_MODS"))
-
-# Plot UMAP results
-ggplot(umap_df, aes(x = UMAP1, y = UMAP2, color = Condition)) +
-  geom_point(size = 2.5, alpha = 0.8) +
-  scale_color_manual(values = custom_colors) +
-  theme_minimal() +
-  labs(title = "UMAP of PCA Results", x = "UMAP1", y = "UMAP2") +
-  theme(
-        legend.text = element_text(size = 16),
-        legend.title = element_text(size = 16),   
-        axis.title = element_text(size = 16), 
-        axis.text = element_text(size = 16),
-        plot.title = element_text(size = 16, hjust = 0.5)
-       ) +
-  guides(color = guide_legend(order = 1))
-
-##----------------------------------------------------------------------------##
-
-## Extract top features in UMAP1 and UMAP2
-library(xgboost)
-library(ggplot2)
-
-X_prot <- olinking_df_peak %>%
-  select(-SubjectID, -Condition, -case_control, -Timepoint, -peak_timepoint) %>%
-  select(where(is.numeric))
-stopifnot(nrow(X_prot) == nrow(umap_df))
-
-X_mat <- scale(as.matrix(X_prot))
-feature_names <- colnames(X_mat)
-
-# Spearman correlation across UMAP axes
-
-spearman_rank_axis <- function(axis_vec, X_mat, feature_names) {
-  rho <- apply(X_mat, 2, function(v) suppressWarnings(cor(v, axis_vec, method = "spearman")))
-  p   <- apply(X_mat, 2, function(v) suppressWarnings(cor.test(v, axis_vec, method = "spearman")$p.value))
-  out <- data.frame(
-    protein = feature_names,
-    rho = as.numeric(rho),
-    p = as.numeric(p),
-    fdr = p.adjust(p, method = "fdr")
-  ) %>% arrange(desc(abs(rho)))
-  out
-}
-
-spearman_umap1 <- spearman_rank_axis(umap_df$UMAP1, X_mat, feature_names)
-spearman_umap2 <- spearman_rank_axis(umap_df$UMAP2, X_mat, feature_names)
-
-head(spearman_umap1, 20)
-head(spearman_umap2, 20)
 
 ##----------------------------------------------------------------------------##
 
@@ -434,7 +284,6 @@ ComplexHeatmap::Heatmap(gsva_scores_ordered,
     row_dend_gp = gpar(lwd = 3),
     heatmap_legend_param = list(title = "Normalized NES", legend_height = unit(4, "cm")))
 
-
 ## Radar graph to see overlap between Sepsis, MIS-C, and CRS Severe
 library(fmsb)
 
@@ -486,224 +335,3 @@ legend(
   bty = "n",
   cex = 1.4
 )
-
-##----------------------------------------------------------------------------##
-
-## Use XGBoost to identify minimal set of proteins that differentiate MIS-C from Sepsis
-# Remove rows & columns not being used for feature ranking
-binary_df_MISC_sepsis <- olinking_df_peak_wide %>%
-  filter(Condition %in% c("COVID_MISC", "Sepsis_MODS")) %>%
-  select(-SubjectID, -case_control, -Timepoint)
-
-binary_df_MISC_sepsis$Condition <- factor(binary_df_MISC_sepsis$Condition)
-levels(binary_df_MISC_sepsis$Condition)
-
-binary_df_MISC_sepsis <- binary_df_MISC_sepsis %>%
-  mutate(
-    Condition_binary = dplyr::recode(
-      Condition,
-      "Sepsis_MODS" = 0,
-      "COVID_MISC" = 1
-    )
-  )
-
-# Prepare features & labels
-features <- binary_df_MISC_sepsis %>% select(-Condition, -Condition_binary)
-labels <- binary_df_MISC_sepsis$Condition
-
-# Convert to matrix
-features_matrix <- as.matrix(features)
-labels_vector <- as.numeric(binary_df_MISC_sepsis[["Condition_binary"]])
-
-print(dim(features_matrix))
-print(length(labels_vector))
-
-library(caret)
-
-set.seed(3158)
-feature_names <- colnames(features)
-
-# Define model parameters
-params <- list(
-  objective = "binary:logistic",
-  eval_metric = "aucpr",
-  max_depth = 4,
-  eta = 0.1,
-  subsample = 1,
-  colsample_bytree = 1,
-  lambda = 5,
-  alpha = 5,
-  gamma = 1
-)
-
-# Train XGBoost using repeated stratified 5-fold CV (no bootstrap) for feature-importance
-set.seed(3158)
-feature_names <- colnames(features)
-
-n_reps <- 40   # 40 repeats x nfold = 200 total fold-fits (matches old n_boot = 200)
-top_n <- 10
-nfold <- 5
-nrounds_max <- 500
-early_stopping_rounds <- 20
-
-feature_counts <- setNames(numeric(length(feature_names)), feature_names)
-best_nrounds_used <- c()
-cv_aucpr <- c()
-
-for (rep in seq_len(n_reps)) {
-  fold_ids <- caret::createFolds(factor(labels_vector), k = nfold, list = FALSE)
-  
-  for (k in seq_len(nfold)) {
-    test_idx  <- which(fold_ids == k)
-    train_idx <- setdiff(seq_len(length(labels_vector)), test_idx)
-    
-    dtrain <- xgb.DMatrix(data = features_matrix[train_idx, , drop = FALSE],
-                          label = labels_vector[train_idx])
-    dtest  <- xgb.DMatrix(data = features_matrix[test_idx, , drop = FALSE],
-                          label = labels_vector[test_idx])
-    
-    fold_fit <- xgb.train(
-      params = params,
-      data = dtrain,
-      nrounds = nrounds_max,
-      watchlist = list(val = dtest),
-      early_stopping_rounds = early_stopping_rounds,
-      verbose = 0
-    )
-    best_nrounds_used <- c(best_nrounds_used, fold_fit$best_iteration)
-    
-    metric_col <- grep("val.*aucpr$", colnames(fold_fit$evaluation_log), value = TRUE)[1]
-    cv_aucpr <- c(cv_aucpr, fold_fit$evaluation_log[[metric_col]][fold_fit$best_iteration])
-    
-    importance <- xgb.importance(feature_names = feature_names, model = fold_fit)
-    top_feats <- head(importance$Feature, top_n)
-    feature_counts[top_feats] <- feature_counts[top_feats] + 1
-  }
-}
-
-n_boot <- n_reps * nfold
-
-cat("Mean CV-selected nrounds:", mean(best_nrounds_used), "\n")
-cat("Median CV AUCPR:", median(cv_aucpr, na.rm = TRUE), "\n")
-
-# Most frequently selected features
-top10_MISC <- data.frame(
-  Feature = names(feature_counts),
-  times_in_topN = as.integer(feature_counts),
-  pct_of_resamples = round(100 * feature_counts / n_boot, 1)
-) %>%
-  as_tibble() %>%
-  arrange(desc(pct_of_resamples)) %>%
-  dplyr::slice(1:10)
-
-top10_MISC
-
-
-##----------------------------------------------------------------------------##
-
-## Use XGBoost to identify minimal set of proteins that differentiate CRS Severe from Sepsis
-# Remove rows & columns not being used for feature ranking
-binary_df_CRS_sepsis <- olinking_df_peak_wide %>%
-  filter(Condition %in% c("CRS_severe", "Sepsis_MODS")) %>%
-  select(-SubjectID, -case_control, -Timepoint)
-
-binary_df_CRS_sepsis$Condition <- factor(binary_df_CRS_sepsis$Condition)
-levels(binary_df_CRS_sepsis$Condition)
-
-binary_df_CRS_sepsis <- binary_df_CRS_sepsis %>%
-  mutate(
-    Condition_binary = dplyr::recode(
-      Condition,
-      "Sepsis_MODS" = 0,
-      "CRS_severe" = 1
-    )
-  )
-
-# Prepare features & labels
-features1 <- binary_df_CRS_sepsis %>% select(-Condition, -Condition_binary)
-labels1 <- binary_df_CRS_sepsis$Condition
-
-# Convert to matrix
-features_matrix1 <- as.matrix(features1)
-labels_vector1 <- as.numeric(binary_df_CRS_sepsis[["Condition_binary"]])
-
-print(dim(features_matrix1))
-print(length(labels_vector1))
-
-set.seed(3158)
-features_names1 <- colnames(features1)
-
-# Define model parameters
-params <- list(
-  objective = "binary:logistic",
-  eval_metric = "aucpr",
-  max_depth = 4,
-  eta = 0.1,
-  subsample = 1,
-  colsample_bytree = 1,
-  lambda = 5,
-  alpha = 5,
-  gamma = 1
-)
-
-# Train XGBoost using repeated stratified 5-fold CV (no bootstrap) for feature-importance
-set.seed(3158)
-features_names1 <- colnames(features1)
-
-n_reps1 <- 40
-top_n1 <- 10
-nfold1 <- 5
-nrounds_max1 <- 500
-early_stopping_rounds1 <- 20
-
-feature_counts1 <- setNames(numeric(length(features_names1)), features_names1)
-best_nrounds_used1 <- c()
-cv_aucpr1 <- c()
-
-for (rep in seq_len(n_reps1)) {
-  fold_ids1 <- caret::createFolds(factor(labels_vector1), k = nfold1, list = FALSE)
-  
-  for (k in seq_len(nfold1)) {
-    test_idx1  <- which(fold_ids1 == k)
-    train_idx1 <- setdiff(seq_len(length(labels_vector1)), test_idx1)
-    
-    dtrain1 <- xgb.DMatrix(data = features_matrix1[train_idx1, , drop = FALSE],
-                           label = labels_vector1[train_idx1])
-    dtest1  <- xgb.DMatrix(data = features_matrix1[test_idx1, , drop = FALSE],
-                           label = labels_vector1[test_idx1])
-    
-    fold_fit1 <- xgb.train(
-      params = params,
-      data = dtrain1,
-      nrounds = nrounds_max1,
-      watchlist = list(val = dtest1),
-      early_stopping_rounds = early_stopping_rounds1,
-      verbose = 0
-    )
-    best_nrounds_used1 <- c(best_nrounds_used1, fold_fit1$best_iteration)
-    
-    metric_col1 <- grep("val.*aucpr$", colnames(fold_fit1$evaluation_log), value = TRUE)[1]
-    cv_aucpr1 <- c(cv_aucpr1, fold_fit1$evaluation_log[[metric_col1]][fold_fit1$best_iteration])
-    
-    importance1 <- xgb.importance(feature_names = features_names1, model = fold_fit1)
-    top_feats1 <- head(importance1$Feature, top_n1)
-    feature_counts1[top_feats1] <- feature_counts1[top_feats1] + 1
-  }
-}
-
-n_boot <- n_reps1 * nfold1
-
-cat("Mean CV-selected nrounds:", mean(best_nrounds_used1), "\n")
-cat("Median CV AUCPR:", median(cv_aucpr1, na.rm = TRUE), "\n")
-
-# Most frequently selected features
-top10_CRS <- data.frame(
-  Feature = names(feature_counts1),
-  times_in_topN = as.integer(feature_counts1),
-  pct_of_resamples = round(100 * feature_counts1 / n_boot, 1)
-) %>%
-  as_tibble() %>%
-  arrange(desc(pct_of_resamples)) %>%
-  dplyr::slice(1:10)
-
-top10_CRS
