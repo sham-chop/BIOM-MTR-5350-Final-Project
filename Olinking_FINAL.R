@@ -166,9 +166,6 @@ kw_results$p_adj <- p.adjust(kw_results$p, method = fdr_method)
 kw_results <- kw_results %>% arrange(p_adj)
 kw_results
 
-library(writexl)
-write_xlsx(kw_results, here::here("output", "Supplemental Digital content 2.xlsx"))
-
 # Dunn's post-hoc cross-condition pairwise comparisons w/ BH correction
 dunn_raw <- gsva_long %>%
   group_by(pathway) %>%
@@ -181,8 +178,6 @@ dunn_results <- dunn_raw %>% arrange(p_adj_global)
 dunn_results
 
 dunn_results %>% filter(p_adj_global < 0.05)
-
-write_xlsx(dunn_results, here::here("output", "Supplemental Digital content 3.xlsx"))
 
 # Row normalize and then create heatmap
 # Define row-wise min-max normalization function
