@@ -5,6 +5,7 @@ BIOM/MTR 5350 final project analyzing proteomic data from pediatric sepsis, MIS-
 This study addresses an important problem in precision critical care: how to interpret systemic inflammation across overlapping clinical syndromes. Pediatric sepsis, MIS-C, and cytokine release syndrome after CAR-T therapy are distinct clinical entities, yet in the intensive care setting they converge on shock, organ dysfunction, and systemic hyperinflammation. As biomarker-guided endotyping and immunomodulatory strategies move closer to clinical implementation, it is essential to determine whether these clinical syndromes reflect a common inflammatory state or distinct host-response programs.
 
 # Contents
+- "install_packages.R" - install packages before running "Olinking_Final.R"
 - "Olinking_FINAL.R" - full analysis script
 - "README.md" - this file
 
