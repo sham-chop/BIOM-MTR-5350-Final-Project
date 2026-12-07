@@ -12,7 +12,7 @@ library(here)
 
 ## Load and process data
 set.seed(3158)
-olinking_df <- read_csv("../P00_Final_Project_Data/final_df_meta_FINAL.csv")
+olinking_df <- read_csv("~/P00_Final_Project_Data/final_df_meta_FINAL.csv")
 olinking_df <- olinking_df %>% mutate(case_control = case_when(
   Condition=="COVID_healthy" ~ "Control",
   Condition=="COVID_minimal" ~ "Case",
@@ -45,7 +45,7 @@ olinking_df %>% group_by(peak_timepoint) %>% count()
 olinking_df %>% group_by(peak_timepoint, Condition) %>% count()
 olinking_df_peak <- filter(olinking_df, peak_timepoint=="Peak")
 
-olinking_data_labels <- read_csv("../P00_Final_Project_Data/olink_data_labels.csv")
+olinking_data_labels <- read_csv("~/P00_Final_Project_Data/olink_data_labels.csv")
 olinking_data_labels <- olinking_data_labels %>% filter(Assay != "IL6")
 olinking_df_peak_long <- olinking_df_peak %>%
   pivot_longer(cols = where(is.numeric), names_to = "Assay", values_to = "NPX")
